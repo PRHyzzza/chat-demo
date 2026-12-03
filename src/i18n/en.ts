@@ -141,7 +141,8 @@ export const en = {
   chatInputPlaceholderChat: 'Describe the scene, the pairing, the situation...',
   chatInputPlaceholderTranslation:
     'Paste the novel passage to translate, with a target language if you like...',
-  chatInputPlaceholderCharacter: 'Describe the character you want, and I will write the card...',
+  chatInputPlaceholderSetting:
+    'Describe the characters, places, or world you want, and I will write the settings...',
   deactivatedThinkTooltip: 'Plan characters and plot before writing',
   thinkingSwitch: 'DeepPlot',
   deactivatedSearchTooltip: 'Look up details and facts on demand',

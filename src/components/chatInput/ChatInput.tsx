@@ -11,7 +11,7 @@ import {
   IconThinkOutline14,
 } from '../base/icons.js'
 import {
-  ADULT_CHARACTER_PRESET_ID,
+  ADULT_SETTING_PRESET_ID,
   ADULT_TRANSLATION_PRESET_ID,
   presetLabel,
   useAllPresets,
@@ -65,8 +65,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const presets = useAllPresets()
   const currentPreset = presets.find((preset) => preset.id === presetId)
   const placeholder =
-    presetId === ADULT_CHARACTER_PRESET_ID
-      ? t('chatInputPlaceholderCharacter')
+    presetId === ADULT_SETTING_PRESET_ID
+      ? t('chatInputPlaceholderSetting')
       : presetId === ADULT_TRANSLATION_PRESET_ID
         ? t('chatInputPlaceholderTranslation')
         : t('chatInputPlaceholderChat')
