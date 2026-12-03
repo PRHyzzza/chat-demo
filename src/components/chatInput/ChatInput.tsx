@@ -10,7 +10,12 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
-import { presetLabel, useAllPresets } from '../../services/presets.js'
+import {
+  ADULT_CHARACTER_PRESET_ID,
+  ADULT_TRANSLATION_PRESET_ID,
+  presetLabel,
+  useAllPresets,
+} from '../../services/presets.js'
 import { selectPreset, setSearch, setThinking, useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
@@ -59,6 +64,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const locale = useSettings((state) => state.locale)
   const presets = useAllPresets()
   const currentPreset = presets.find((preset) => preset.id === presetId)
+  const placeholder =
+    presetId === ADULT_CHARACTER_PRESET_ID
+      ? t('chatInputPlaceholderCharacter')
+      : presetId === ADULT_TRANSLATION_PRESET_ID
+        ? t('chatInputPlaceholderTranslation')
+        : t('chatInputPlaceholderChat')
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
@@ -175,7 +186,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <textarea
           ref={textareaRef}
           className={clsx(styles.textarea, recording && isMobile && styles.textareaHidden)}
-          placeholder={t('chatInputPlaceholderChat')}
+          placeholder={placeholder}
           rows={2}
           // 移动端不自动聚焦，避免一打开就弹出键盘
           autoFocus={!isMobile}

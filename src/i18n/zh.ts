@@ -130,6 +130,8 @@ export const zh = {
   uploadFileStatusFailed: '上传失败',
   uploadRetry: '{message}，点击重试',
   chatInputPlaceholderChat: '说说你想写的桥段、人物关系或场景…',
+  chatInputPlaceholderTranslation: '粘贴要翻译的小说原文，可指定目标语言…',
+  chatInputPlaceholderCharacter: '描述想要的角色，我来写一张角色卡…',
   deactivatedThinkTooltip: '先想清人物与情节再落笔，处理复杂关系与时间线',
   thinkingSwitch: '深度构思',
   deactivatedSearchTooltip: '按需检索细节与常识',

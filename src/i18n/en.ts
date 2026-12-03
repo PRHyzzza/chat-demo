@@ -1,7 +1,8 @@
 import type { zh } from './zh.js'
 
 export const en = {
-  welcomeMessageChat250808: 'What are we writing tonight? A character, a scene, or just an opening line',
+  welcomeMessageChat250808:
+    'What are we writing tonight? A character, a scene, or just an opening line',
   contentCaveat: 'AI-generated, adults only',
   expandSiderbarButton: 'Open sidebar',
   collapseSiderbarButton: 'Close sidebar',
@@ -138,6 +139,9 @@ export const en = {
   uploadFileStatusFailed: 'Upload failed',
   uploadRetry: '{message}. Click to retry',
   chatInputPlaceholderChat: 'Describe the scene, the pairing, the situation...',
+  chatInputPlaceholderTranslation:
+    'Paste the novel passage to translate, with a target language if you like...',
+  chatInputPlaceholderCharacter: 'Describe the character you want, and I will write the card...',
   deactivatedThinkTooltip: 'Plan characters and plot before writing',
   thinkingSwitch: 'DeepPlot',
   deactivatedSearchTooltip: 'Look up details and facts on demand',
