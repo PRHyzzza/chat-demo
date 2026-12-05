@@ -103,20 +103,27 @@ export const createConfig = ({
  */
 const providerProxyTarget = process.env.PROVIDER_PROXY_TARGET?.trim()
 
+/** 在默认的 Local / Network 之外，补印 127.0.0.1 回环地址 */
+const reportLoopback = (instance: { options?: { port?: number } }): void => {
+  const port = instance.options?.port ?? 8090
+  process.stdout.write(`  ➜  Loopback: http://127.0.0.1:${port}/\n`)
+}
+
+const devServer: Configuration['devServer'] = {
+  onListening: reportLoopback,
+  ...(providerProxyTarget
+    ? {
+        proxy: [
+          {
+            context: ['/local-provider'],
+            target: providerProxyTarget,
+            changeOrigin: true,
+            pathRewrite: { '^/local-provider': '' },
+          },
+        ],
+      }
+    : {}),
+}
+
 // eslint-disable-next-line import/no-default-export
-export default defineConfig(
-  createConfig({
-    devServer: providerProxyTarget
-      ? {
-          proxy: [
-            {
-              context: ['/local-provider'],
-              target: providerProxyTarget,
-              changeOrigin: true,
-              pathRewrite: { '^/local-provider': '' },
-            },
-          ],
-        }
-      : undefined,
-  })
-)
+export default defineConfig(createConfig({ devServer }))
