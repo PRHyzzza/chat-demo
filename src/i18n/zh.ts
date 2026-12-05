@@ -11,7 +11,7 @@ export const zh = {
   sessionSaveFailed: '对话或附件尚未保存到本机，关闭页面可能丢失，请重试',
   sessionDeleteFailed: '删除对话失败，请重试',
   settings: '设置',
-  appName: '夜墨',
+  appName: '工坊',
   deleteSessionModalContentTitle: '永久删除对话',
   deleteSessionWithFilesDescription: '删除后，该对话及其中上传的文件将不可恢复。确认删除吗？',
   cancel: '取消',
@@ -92,7 +92,24 @@ export const zh = {
   settingsLocationCity: '请选择市',
   settingsLocationRegion: '请选择国家或地区',
   settingDialogAsideGeneralOptionLabel: '通用设置',
+  settingDialogAsideProviderOptionLabel: '模型服务',
   settingDialogAsideDataOptionLabel: '数据管理',
+  providerSectionDescription:
+    '选择模型服务并配置连接。每个服务商的 Base URL、模型与 API Key 分别保存，切换后对新发送的消息生效。',
+  providerNameLabel: '服务商',
+  providerBaseUrlLabel: 'Base URL',
+  providerBaseUrlPlaceholder: 'https://api.example.com/v1',
+  providerModelLabel: '模型',
+  providerModelPlaceholder: '模型 ID，例如 gpt-4.1-mini',
+  providerDeepseekNote:
+    'DeepSeek 支持资料检索、语音输入与朗读、文档解析和服务端标题；接口地址由部署配置决定。',
+  providerGenericNote:
+    '当前服务商支持文本与图片对话；资料检索、语音与文档解析仅 DeepSeek 支持。浏览器直连需要服务商允许跨域，官方 OpenAI 接口通常需要改用代理。',
+  providerBaseUrlRequired: '请先填写 Base URL',
+  providerAttachmentOmitted: '（附件「{name}」：当前服务商无法读取该文件，已省略）',
+  uploadProviderImagesOnly:
+    '当前服务商只支持图片附件，文档请改用 DeepSeek 或直接把内容粘贴到输入框。',
+  searchProviderUnsupported: '当前服务商不支持资料检索',
   avatarMenuSettingsDialogThemeItemLabel: '主题',
   avatarMenuSettingsDialogThemeSelectLightOption: '浅色',
   avatarMenuSettingsDialogThemeSelectDarkOption: '深色',

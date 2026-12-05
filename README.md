@@ -1,8 +1,8 @@
-# chat-demo
+# chat
 
 English | [简体中文](README.zh-CN.md)
 
-A static chat demo powered by the DeepSeek API. No application backend is required: the browser connects directly to the configured API service.
+A static chat demo that works with DeepSeek, Anthropic Claude, OpenAI, OpenRouter, Ollama, and any OpenAI- or Anthropic-compatible service. No application backend is required: the browser connects directly to the configured API service.
 
 You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or download the archive from [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases), extract it, and double-click `index.html` to use it locally without installation or a build. Enter your API key in Settings before your first chat.
 
@@ -11,8 +11,8 @@ You can [try the app online](https://deepseek-ai.github.io/chat-demo/) or downlo
 Install Node.js 22.12+ and pnpm, then run:
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
+git clone https://github.com/PRHyzzza/chat.git
+cd chat
 pnpm install
 pnpm dev
 ```
@@ -30,8 +30,10 @@ The output is written to `dist/`. Deploy it to a static web server or open `dist
 ## Features
 
 - Multiple conversations with automatic titles, renaming, and deletion; edit prompts, regenerate replies, and switch between message branches.
+- Choose a provider in Settings and configure its Base URL, model, and API key; each provider keeps its own connection settings.
 - Streaming replies, deep thinking, smart search, link reading, and source citations; stop generation or continue eligible replies.
 - Upload, paste, or drag and drop attachments; use voice input and read replies aloud. A live audio spectrum appears in the first row of the input area while recording on mobile.
+- Lookup, voice, document parsing, server-generated titles, and link reading are DeepSeek-only. Other providers support text and image chat; browsers must be allowed by the provider's CORS policy.
 - Markdown, syntax highlighting, KaTeX math, and Mermaid diagrams.
 - Simplified Chinese and English, light and dark themes, mobile layouts, location settings, and chat history import and export.
 
@@ -55,7 +57,9 @@ Settings → Data → Delete all chats clears all local conversations, original 
 
 [rspack.config.ts](rspack.config.ts) uses `https://api.deepseek.com` by default. Use `createConfig({ apiOrigin, devServer })` to customize the API origin and development server proxy.
 
-Chat uses `deepseek-flash` by default through Anthropic-compatible Messages / Files APIs. Speech features use ASR / TTS endpoints. Requests include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support the corresponding capabilities. Supported attachment formats are determined by server-side validation.
+If a local service (e.g. `http://127.0.0.1:3425`) does not send CORS / OPTIONS headers, the browser blocks direct requests. Create a `.env` file (see [.env.example](.env.example)) with `PROVIDER_PROXY_TARGET=http://127.0.0.1:3425` before running `pnpm dev`; the dev server proxies `/local-provider/*` to that target. Then set the provider Base URL to `http://127.0.0.1:8090/local-provider/v1`. This proxy only works with `pnpm dev`; a static build still requires the service itself to allow CORS.
+
+Chat uses `deepseek-flash` by default. DeepSeek requests go through Anthropic-compatible Messages / Files APIs and include extensions for search, link reading, titles, and `latest_reminder`, so the configured service must support them. Other providers use the standard Anthropic Messages API or OpenAI Chat Completions API. Speech features use DeepSeek ASR / TTS endpoints. Supported attachment formats are determined by server-side validation; non-DeepSeek providers receive images inline as Base64.
 
 ```text
 src/

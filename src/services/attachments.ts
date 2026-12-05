@@ -151,7 +151,8 @@ const enqueueUpload = (
  */
 export type UploadTask =
   | { status: 'uploading' }
-  | { status: 'done'; serverId: string }
+  /** 非 DeepSeek 服务商不需要上传，serverId 为 null，请求时直接读取本地原件 */
+  | { status: 'done'; serverId: string | null }
   | { status: 'error'; error: TranslationMessage; retryable: boolean }
 
 type UploadState = { tasks: Record<string, UploadTask> }
@@ -212,6 +213,11 @@ export const uploadAttachment = (
 export const cancelUpload = (id: string) => {
   pending.get(id)?.controller.abort()
   setTask(id, null)
+}
+
+/** 非 DeepSeek 服务商：附件不需要上传，直接标记为可用 */
+export const markUploadedLocally = (id: string) => {
+  setTask(id, { status: 'done', serverId: null })
 }
 
 /** 检查旧图片的 file_id。超限返回 null 以触发补传，无法读取原件时保留原 ID。 */

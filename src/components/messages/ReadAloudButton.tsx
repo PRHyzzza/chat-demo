@@ -4,6 +4,7 @@ import {
   toggleReadAloud,
   useReadAloud,
 } from '../../services/speech/readAloud.js'
+import { useProvider } from '../../services/settings.js'
 import { IconPlayMediaOutline16 } from '../base/icons.js'
 import { IconButton } from '../base/IconButton.js'
 import { showToast } from '../base/toastState.js'
@@ -12,7 +13,12 @@ import { ReadingBars } from './ReadingBars.js'
 /** 朗读按钮：未朗读时点击开始，加载中或朗读中点击停止；正文原样提交，由服务端过滤 markdown */
 export const ReadAloudButton = ({ messageId, text }: { messageId: string; text: string }) => {
   const t = useTranslate()
+  const provider = useProvider()
   const status = useReadAloud((state) => (state.messageId === messageId ? state.status : 'idle'))
+  // TTS 是 DeepSeek 专属能力，其他服务商不展示入口。
+  if (provider.protocol !== 'deepseek') {
+    return null
+  }
   return (
     <IconButton
       icon={status === 'idle' ? <IconPlayMediaOutline16 /> : <ReadingBars mode={status} />}

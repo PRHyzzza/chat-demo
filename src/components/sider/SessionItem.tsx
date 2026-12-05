@@ -20,6 +20,8 @@ export const SessionItem = memo(function SessionItem({
 }) {
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
+  // 菜单打开时保持操作区可见，避免指针移入浮层后触发元素塌缩、浮层漂移
+  const [menuOpen, setMenuOpen] = useState(false)
   const displayTitle = session.title || t('untitledChat')
 
   if (editing) {
@@ -56,8 +58,13 @@ export const SessionItem = memo(function SessionItem({
       }}
     >
       <div className={styles.title}>{displayTitle}</div>
-      <div className={styles.action} onClick={(event) => event.stopPropagation()}>
+      <div
+        className={clsx(styles.action, menuOpen && styles.actionOpen)}
+        onClick={(event) => event.stopPropagation()}
+      >
         <Menu
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
           options={[
             {
               key: 'rename',

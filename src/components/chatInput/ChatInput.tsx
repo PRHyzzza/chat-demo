@@ -10,13 +10,14 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '../base/icons.js'
+import { ADULT_TRANSLATION_PRESET_ID, presetLabel, useAllPresets } from '../../services/presets.js'
 import {
-  ADULT_SETTING_PRESET_ID,
-  ADULT_TRANSLATION_PRESET_ID,
-  presetLabel,
-  useAllPresets,
-} from '../../services/presets.js'
-import { selectPreset, setSearch, setThinking, useSettings } from '../../services/settings.js'
+  selectPreset,
+  setSearch,
+  setThinking,
+  useProvider,
+  useSettings,
+} from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -65,14 +66,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const presets = useAllPresets()
   const currentPreset = presets.find((preset) => preset.id === presetId)
   const placeholder =
-    presetId === ADULT_SETTING_PRESET_ID
-      ? t('chatInputPlaceholderSetting')
-      : presetId === ADULT_TRANSLATION_PRESET_ID
-        ? t('chatInputPlaceholderTranslation')
-        : t('chatInputPlaceholderChat')
+    presetId === ADULT_TRANSLATION_PRESET_ID
+      ? t('chatInputPlaceholderTranslation')
+      : t('chatInputPlaceholderChat')
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   const search = useSettings((state) => state.search)
+  const provider = useProvider()
+  /** 资料检索、语音输入与朗读是 DeepSeek 专属能力 */
+  const deepseekFeatures = provider.protocol === 'deepseek'
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
@@ -264,12 +266,15 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <span className={styles.toggleLabel}>{t('thinkingSwitch')}</span>
             </button>
           </Tooltip>
-          <Tooltip content={t('deactivatedSearchTooltip')}>
+          <Tooltip
+            content={deepseekFeatures ? t('deactivatedSearchTooltip') : t('searchProviderUnsupported')}
+          >
             <button
               type="button"
-              className={clsx(styles.toggle, search && styles.selected)}
+              className={clsx(styles.toggle, search && deepseekFeatures && styles.selected)}
               aria-label={t('search')}
-              aria-pressed={search}
+              aria-pressed={search && deepseekFeatures}
+              disabled={!deepseekFeatures}
               onClick={() => setSearch(!search)}
             >
               <IconGlobeLanguageOutline14 />
@@ -278,19 +283,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </Tooltip>
         </div>
         <div className={styles.right}>
-          <VoiceButton
-            status={voice.status}
-            disabled={!voice.available}
-            seconds={voice.seconds}
-            onClick={() => {
-              if (
-                voice.status !== 'idle' ||
-                (!useChatStore.getState().importingHistory && ensureApiKey())
-              ) {
-                void voice.toggle()
-              }
-            }}
-          />
+          {deepseekFeatures ? (
+            <VoiceButton
+              status={voice.status}
+              disabled={!voice.available}
+              seconds={voice.seconds}
+              onClick={() => {
+                if (
+                  voice.status !== 'idle' ||
+                  (!useChatStore.getState().importingHistory && ensureApiKey())
+                ) {
+                  void voice.toggle()
+                }
+              }}
+            />
+          ) : null}
           <IconButton
             size="m"
             tone="primary"

@@ -1,5 +1,6 @@
 import { translate, type TranslationMessage } from '../../i18n/index.js'
 import { resizeUploadImage } from '../../utils/resizeUploadImage.js'
+import { normalizeBaseUrl, type ProviderConnection } from './providers.js'
 import { readMessageEvent } from './parseEvent.js'
 import { readServerSentEvents } from './sse.js'
 import type {
@@ -90,13 +91,35 @@ const anthropicHeaders = (apiKey: string, beta: boolean): Record<string, string>
   ...(beta ? { 'anthropic-beta': FILES_BETA } : {}),
 })
 
-/** 用 GET /models 校验 API Key（不产生费用） */
-export const verifyApiKey = async (apiKey: string, signal?: AbortSignal): Promise<void> => {
-  await request(`${API_ORIGIN}/models`, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${apiKey}` },
-    signal,
-  })
+/** Anthropic 兼容接口的版本号 */
+export const ANTHROPIC_VERSION = '2023-06-01'
+
+/** Anthropic 官方接口允许浏览器直连所需的请求头 */
+export const ANTHROPIC_BROWSER_HEADER = 'anthropic-dangerous-direct-browser-access'
+
+/**
+ * 用 GET /models 校验 API Key（不产生费用）。
+ * DeepSeek 走构建期 API 地址；其他服务商用各自配置的 Base URL。
+ */
+export const verifyApiKey = async (
+  apiKey: string,
+  provider: ProviderConnection,
+  signal?: AbortSignal
+): Promise<void> => {
+  const deepseek = provider.protocol === 'deepseek'
+  const baseUrl = deepseek ? API_ORIGIN : normalizeBaseUrl(provider.baseUrl)
+  if (!baseUrl) {
+    throw new ApiError('protocol', 'Base URL is required')
+  }
+  const headers: Record<string, string> =
+    provider.protocol === 'anthropic'
+      ? {
+          'x-api-key': apiKey,
+          'anthropic-version': ANTHROPIC_VERSION,
+          [ANTHROPIC_BROWSER_HEADER]: 'true',
+        }
+      : { Authorization: `Bearer ${apiKey}` }
+  await request(`${baseUrl}/models`, { method: 'GET', headers, signal })
 }
 
 /**

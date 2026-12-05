@@ -43,6 +43,11 @@
   display: none;
   flex-shrink: 0;
   margin-left: 4px;
+
+  /* 菜单打开时即使指针移入浮层、条目失去 hover 也保持可见，防止触发元素塌缩 */
+  &.actionOpen {
+    display: flex;
+  }
 }
 
 .renameInput {

@@ -6,6 +6,7 @@ import {
   IconDownloadOutline16,
   IconFollowsystemOutline16,
   IconLightOutline16,
+  IconLinkOutline16,
   IconLoadingOutline16,
   IconPresetOutline16,
   IconSettingsOutline16,
@@ -26,6 +27,7 @@ import {
   setLocation,
   setThemePreference,
   setTtsVoice,
+  useProvider,
   useSettings,
   type ThemePreference,
 } from '../../services/settings.js'
@@ -34,8 +36,9 @@ import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
-import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
+import { ApiKeyConfirm, useApiKeyEditor } from './ApiKeyField.js'
 import { PresetSection } from './PresetSection.js'
+import { ProviderSection } from './ProviderSection.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
@@ -56,6 +59,11 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <IconSettingsOutline16 />,
   },
   {
+    value: 'provider',
+    label: 'settingDialogAsideProviderOptionLabel',
+    icon: <IconLinkOutline16 />,
+  },
+  {
     value: 'presets',
     label: 'settingDialogAsidePresetOptionLabel',
     icon: <IconPresetOutline16 />,
@@ -70,6 +78,7 @@ const SettingsContent = ({
 }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  const provider = useProvider()
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
   // 切换分组不丢失正在输入的 API Key
@@ -111,14 +120,18 @@ const SettingsContent = ({
             <>
               <ThemeSetting />
               <LocaleSetting />
-              <TtsVoiceSetting />
+              {provider.protocol === 'deepseek' ? <TtsVoiceSetting /> : null}
               <LocationSetting />
+            </>
+          ) : section === 'provider' ? (
+            <>
+              <ProviderSection editor={apiKeyEditor} />
+              {isMobile ? <ApiKeyConfirm editor={apiKeyEditor} /> : null}
             </>
           ) : section === 'presets' ? (
             <PresetSection />
           ) : (
             <>
-              <ApiKeyField editor={apiKeyEditor} />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -136,7 +149,6 @@ const SettingsContent = ({
                   </Button>
                 }
               />
-              {isMobile ? <ApiKeyConfirm editor={apiKeyEditor} /> : null}
             </>
           )}
         </div>

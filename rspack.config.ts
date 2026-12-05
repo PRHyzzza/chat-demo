@@ -1,8 +1,15 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@rspack/cli'
 import { rspack, type Configuration } from '@rspack/core'
+
+// 读取根目录 .env（Node 22 内置，无需 dotenv），用于配置本地接口代理。
+// 缺少该 API 的旧版本会跳过，代理目标也可直接通过环境变量传入。
+const envFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.env')
+if (existsSync(envFile)) {
+  ;(process as NodeJS.Process & { loadEnvFile?: (file: string) => void }).loadEnvFile?.(envFile)
+}
 
 const dev = process.env.NODE_ENV !== 'production'
 const targets = ['chrome >= 105', 'edge >= 105', 'safari >= 16', 'firefox >= 110']
@@ -89,5 +96,27 @@ export const createConfig = ({
   devServer: { port: 8090, ...devServer },
 })
 
+/**
+ * 本地服务代理目标，例如 http://127.0.0.1:3425。
+ * 设置后开发服务器会把 /local-provider/* 转发到该地址，浏览器只访问同源的 8090，
+ * 从而绕过本地服务不返回 CORS / OPTIONS 头部导致的跨域拦截。
+ */
+const providerProxyTarget = process.env.PROVIDER_PROXY_TARGET?.trim()
+
 // eslint-disable-next-line import/no-default-export
-export default defineConfig(createConfig())
+export default defineConfig(
+  createConfig({
+    devServer: providerProxyTarget
+      ? {
+          proxy: [
+            {
+              context: ['/local-provider'],
+              target: providerProxyTarget,
+              changeOrigin: true,
+              pathRewrite: { '^/local-provider': '' },
+            },
+          ],
+        }
+      : undefined,
+  })
+)

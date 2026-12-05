@@ -4,7 +4,8 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+/** 模型 ID；具体取值由当前服务商决定 */
+export type ChatModel = string
 
 // ---------- 响应：内容块 ----------
 
@@ -178,7 +179,14 @@ export type CreateMessageRequest = {
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
   tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  safety_check: { level: 'high' }
+  /**
+   * 输出 token 上限（包含思考 token）。可选，未提供时用服务端默认值。
+   * 取值范围 1 到 384K(393216)；deepseek-flash / deepseek-v4-pro 上下文 1M、最大输出 384K。
+   * 文档：https://api-docs.deepseek.com/zh-cn/api/create-message
+   */
+  max_tokens?: number
+  /** 可选的内容安全审核扩展；不传或 low 表示不开启额外审核（触发风险时服务端以 refusal 结束）。 */
+  safety_check?: { level: 'low' | 'high' }
   title?: { enabled: boolean }
 }
 

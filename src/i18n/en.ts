@@ -15,7 +15,7 @@ export const en = {
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
-  appName: 'NightInk',
+  appName: 'GongFang',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',
@@ -98,7 +98,25 @@ export const en = {
   settingsLocationCity: 'Select city',
   settingsLocationRegion: 'Select country or region',
   settingDialogAsideGeneralOptionLabel: 'General',
+  settingDialogAsideProviderOptionLabel: 'Providers',
   settingDialogAsideDataOptionLabel: 'Data',
+  providerSectionDescription:
+    'Choose a model provider and configure the connection. Base URL, model, and API Key are saved per provider; changes apply to messages sent afterwards.',
+  providerNameLabel: 'Provider',
+  providerBaseUrlLabel: 'Base URL',
+  providerBaseUrlPlaceholder: 'https://api.example.com/v1',
+  providerModelLabel: 'Model',
+  providerModelPlaceholder: 'Model ID, e.g. gpt-4.1-mini',
+  providerDeepseekNote:
+    'DeepSeek supports lookup, voice input and read-aloud, document parsing, and server-generated titles. The endpoint is determined by the deployment config.',
+  providerGenericNote:
+    'This provider supports text and image chat. Lookup, voice, and document parsing are DeepSeek-only. Browser access requires CORS support; the official OpenAI endpoint usually needs a proxy.',
+  providerBaseUrlRequired: 'Enter a Base URL first',
+  providerAttachmentOmitted:
+    '(Attachment "{name}": the current provider cannot read this file, so it was omitted.)',
+  uploadProviderImagesOnly:
+    'This provider only supports image attachments. Switch to DeepSeek for documents, or paste the text into the input.',
+  searchProviderUnsupported: 'Lookup is not available with the current provider',
   avatarMenuSettingsDialogThemeItemLabel: 'Theme',
   avatarMenuSettingsDialogThemeSelectLightOption: 'Light',
   avatarMenuSettingsDialogThemeSelectDarkOption: 'Dark',

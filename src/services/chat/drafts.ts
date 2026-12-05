@@ -4,11 +4,14 @@ import { createId } from '../../utils/id.js'
 import {
   cancelUpload,
   isImage,
+  markUploadedLocally,
   resolveMimeType,
   uploadAttachment,
   validateFiles,
   type UploadTask,
 } from '../attachments.js'
+import { hasDeepseekFeatures } from '../api/providers.js'
+import { getProvider } from '../settings.js'
 import type { FileAttachment } from './types.js'
 
 export type DraftAttachment = {
@@ -46,6 +49,11 @@ export const setDraftText = (sessionId: string | null, text: string) =>
   updateDraft(sessionId, (draft) => ({ ...draft, text }))
 
 const upload = (attachment: DraftAttachment, apiKey: string) => {
+  // 非 DeepSeek 服务商没有 Files API，直接读取本地原件内联进请求。
+  if (!hasDeepseekFeatures(getProvider().protocol)) {
+    markUploadedLocally(attachment.id)
+    return
+  }
   // 上传任务负责记录错误，输入框的附件卡片展示失败及重试入口。
   void uploadAttachment(
     apiKey,
@@ -68,6 +76,13 @@ export const addDraftFiles = (
   const error = validateFiles(files, getDraft(sessionId).attachments.length)
   if (error) {
     return error
+  }
+  // 其他服务商没有文档解析能力，只允许图片；纯文本可直接粘贴到输入框。
+  if (
+    !hasDeepseekFeatures(getProvider().protocol) &&
+    files.some((file) => !isImage(resolveMimeType(file)))
+  ) {
+    return { key: 'uploadProviderImagesOnly' }
   }
   const added = files.map(
     (file): DraftAttachment => ({
@@ -92,21 +107,23 @@ export const retryDraftAttachment = (
   }
 }
 
-/** 发送按钮和实际提交共用规则：有内容，且全部附件已上传成功。 */
+/** 发送按钮和实际提交共用规则：有内容，且 DeepSeek 的附件全部上传成功。 */
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
   const text = draft.text.trim()
   if (!text && draft.attachments.length === 0) {
     return null
   }
-  const files: (FileAttachment & { serverId: string; blob: Blob })[] = []
+  const deepseek = hasDeepseekFeatures(getProvider().protocol)
+  const files: (FileAttachment & { serverId: string | null; blob: Blob })[] = []
   for (const attachment of draft.attachments) {
     const task = tasks[attachment.id]
-    if (task?.status !== 'done' || !task.serverId) {
+    // 其他服务商直接读取本地原件，不需要等待上传完成。
+    if (deepseek && task?.status !== 'done') {
       return null
     }
     files.push({
       id: attachment.id,
-      serverId: task.serverId,
+      serverId: task?.status === 'done' ? task.serverId : null,
       name: attachment.file.name,
       size: attachment.file.size,
       isImage: attachment.isImage,

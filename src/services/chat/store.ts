@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
+import { streamProviderMessage } from '../api/chat.js'
 import { ApiError, streamMessage } from '../api/client.js'
-import type { ChatModel, CreateMessageRequest } from '../api/types.js'
+import { hasDeepseekFeatures, providerMaxOutputTokens } from '../api/providers.js'
+import type { CreateMessageRequest } from '../api/types.js'
 import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
 import {
   cancelUpload,
@@ -12,7 +14,7 @@ import {
   useUploads,
 } from '../attachments.js'
 import { resolveSystemPrompt } from '../presets.js'
-import { useSettings } from '../settings.js'
+import { getProvider, useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import * as db from './db.js'
 import {
@@ -23,6 +25,7 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
+import { buildProviderMessages, type DraftBlobs } from './providerRequest.js'
 import {
   applyEvent,
   canContinueReply,
@@ -40,12 +43,8 @@ import {
   type UserMessage,
 } from './types.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/** 安全审核固定开启，所有请求都走扩展模式 */
-const SAFETY_CHECK = { level: 'high' } as const
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -295,11 +294,13 @@ export const bindChatPersistence = () => {
 /** 按当前开关与预设创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search，预设决定 system。 */
 const createReply = (): AssistantMessage => {
   const { thinking, search, presetId } = useSettings.getState()
+  const provider = getProvider()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: provider.model,
+    providerId: provider.id,
     thinking,
     search,
     presetId,
@@ -666,7 +667,11 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   persist(sessionId)
   clearSentDraft(targetSessionId)
-  void streamReply(sessionId, reply, { history, question })
+  void streamReply(sessionId, reply, {
+    history,
+    question,
+    blobs: new Map(files.map((file) => [file.id, file.blob])),
+  })
   return true
 }
 
@@ -761,10 +766,14 @@ export const continueReply = (sessionId: string, messageId: string) => {
     return
   }
   const { thinking, search, presetId } = useSettings.getState()
+  const provider = getProvider()
+  // 旧数据没有 providerId，按 DeepSeek 处理；切换过服务商时改用当前模型。
+  const sameProvider =
+    previous.providerId === provider.id || (!previous.providerId && provider.protocol === 'deepseek')
   const reply: AssistantMessage = {
     ...previous,
-    // 未记录请求配置的回复，续写时使用默认模型、当前开关与当前预设。
-    model: previous.model ?? MODEL,
+    model: sameProvider ? (previous.model ?? provider.model) : provider.model,
+    providerId: sameProvider ? (previous.providerId ?? provider.id) : provider.id,
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     presetId: previous.presetId ?? presetId,
@@ -804,7 +813,13 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   void streamReply(sessionId, reply, { history: path.slice(0, index - 1), question })
 }
 
-type Request = { history: Message[]; question: UserMessage; prefix?: AssistantMessage }
+type Request = {
+  history: Message[]
+  question: UserMessage
+  prefix?: AssistantMessage
+  /** 本次提交尚未落盘的草稿原件；其他服务商内联图片、DeepSeek 补传时直接复用 */
+  blobs?: DraftBlobs
+}
 
 /**
  * 将 serverId 写回所有引用同一附件的消息。传入 null 会清除超限旧图的 ID，触发补传。
@@ -837,15 +852,20 @@ const saveServerIds = (sessionId: string, serverIds: ReadonlyMap<string, string 
  * 附件的服务端 id：已有直接用；正在上传的等待同一任务；否则读取本地原件补传。
  * 本地也没有原件（导入的文档附件只有元数据）时返回 null，该附件只展示、不进入请求。
  */
-const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<string | null> => {
+const ensureServerId = async (
+  apiKey: string,
+  file: FileAttachment,
+  draftBlob?: Blob
+): Promise<string | null> => {
   if (file.serverId) {
     return file.serverId
   }
   const task = useUploads.getState().tasks[file.id]
-  if (task?.status === 'done') {
+  if (task?.status === 'done' && task.serverId) {
     return task.serverId
   }
-  const blob = await db.loadFile(file.id)
+  // 刚提交的草稿可能还没写进 IndexedDB，优先用请求里携带的原件。
+  const blob = draftBlob ?? (await db.loadFile(file.id))
   if (!blob) {
     return null
   }
@@ -865,6 +885,7 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
     history: request.history.map(pick),
     question: pick(request.question),
     prefix: request.prefix,
+    blobs: request.blobs,
   }
 }
 
@@ -897,7 +918,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   }
   const uploads = Promise.allSettled(
     request.question.files.map(async (file) => {
-      const serverId = await ensureServerId(apiKey, file)
+      const serverId = await ensureServerId(apiKey, file, request.blobs?.get(file.id))
       if (serverId && serverId !== file.serverId) {
         serverIds.set(file.id, serverId)
       }
@@ -925,7 +946,10 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
   for (const file of pending.values()) {
     throwIfAborted(signal)
     try {
-      const serverId = await Promise.race([ensureServerId(apiKey, file), aborted])
+      const serverId = await Promise.race([
+        ensureServerId(apiKey, file, request.blobs?.get(file.id)),
+        aborted,
+      ])
       if (serverId) {
         serverIds.set(file.id, serverId)
         saveServerIds(sessionId, new Map([[file.id, serverId]]))
@@ -943,6 +967,7 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
     history: request.history.map(resolve),
     question: resolve(request.question),
     prefix: request.prefix,
+    blobs: request.blobs,
   }
 }
 
@@ -1032,9 +1057,11 @@ const waitForRetry = (attempt: number, signal: AbortSignal) =>
  */
 const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const controller = new AbortController()
-  // 一个会话只让服务端生成一次标题：标题要么来自服务端、要么来自本地兜底，
+  const provider = getProvider()
+  const deepseek = hasDeepseekFeatures(provider.protocol)
+  // 一个会话只让 DeepSeek 生成一次标题：标题要么来自服务端、要么来自本地兜底，
   // 之后每一轮都不再带 title，避免反复消耗标题生成的额度。
-  if (!getSession(sessionId)?.title && !titleRequestedSessions.has(sessionId)) {
+  if (deepseek && !getSession(sessionId)?.title && !titleRequestedSessions.has(sessionId)) {
     titleRequests.add(controller)
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
@@ -1053,7 +1080,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let preparing = true
       let receivedContent = false
       try {
-        const prepared = await prepareFiles(sessionId, request, controller.signal)
+        // 只有 DeepSeek 有 Files API；其他服务商的附件在构建消息时直接内联。
+        const prepared = deepseek
+          ? await prepareFiles(sessionId, request, controller.signal)
+          : request
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         const latestReminder = prepared.prefix
@@ -1062,30 +1092,46 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         reply = { ...reply, latestReminder }
         updateReply(sessionId, reply)
         persist(sessionId)
-        const messages = toRequestMessages(
-          prepared.history,
-          prepared.question,
-          prepared.prefix,
-          initial.thinking ?? false,
-          latestReminder
-        )
         // 真正要发请求时才锁定这一轮的标题生成机会；此前失败（如补传附件失败）不计入。
         if (titleRequests.has(controller)) {
           titleRequestedSessions.add(sessionId)
         }
-        const events = streamMessage(
-          useSettings.getState().apiKey ?? '',
-          {
-            model: initial.model ?? MODEL,
-            system: resolveSystemPrompt(initial.presetId),
-            messages,
-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
-            safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
-          },
-          controller.signal
-        )
+        const events = deepseek
+          ? streamMessage(
+              useSettings.getState().apiKey ?? '',
+              {
+                model: initial.model ?? provider.model,
+                system: resolveSystemPrompt(initial.presetId),
+                messages: toRequestMessages(
+                  prepared.history,
+                  prepared.question,
+                  prepared.prefix,
+                  initial.thinking ?? false,
+                  latestReminder
+                ),
+                thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+                tools: serverTools(initial.search ?? false),
+                max_tokens: providerMaxOutputTokens(provider.protocol),
+                ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+              },
+              controller.signal
+            )
+          : streamProviderMessage(
+              provider,
+              {
+                model: initial.model ?? provider.model,
+                system: resolveSystemPrompt(initial.presetId),
+                messages: await buildProviderMessages(
+                  prepared.history,
+                  prepared.question,
+                  prepared.prefix,
+                  prepared.blobs
+                ),
+                thinking: initial.thinking ?? false,
+                maxTokens: providerMaxOutputTokens(provider.protocol),
+              },
+              controller.signal
+            )
         const blockIndexes = new Map<number, number>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'
@@ -1130,6 +1176,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         }
         // 附件失效：重新补传后重发。收到过内容块（含丢弃的客户端工具）后不自动重发。
         if (
+          deepseek &&
           attempt < FILE_RETRY_LIMIT &&
           !receivedContent &&
           reuploadInvalidatedFiles(sessionId, request, error)

@@ -1,8 +1,8 @@
-# chat-demo
+# chat
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务。
+静态聊天示例，支持 DeepSeek、Anthropic Claude、OpenAI、OpenRouter、Ollama 以及任意 OpenAI / Anthropic 兼容服务。无需应用后端，浏览器直接请求配置的 API 服务。
 
 点击 [在线体验](https://deepseek-ai.github.io/chat-demo/) 即可使用，也可以前往 [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases) 下载压缩包，解压后双击 `index.html` 在本地使用，无需安装或构建。首次使用时，请在设置中填写 API Key。
 
@@ -11,8 +11,8 @@
 准备 Node.js 22.12+ 和 pnpm：
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
+git clone https://github.com/PRHyzzza/chat.git
+cd chat
 pnpm install
 pnpm dev
 ```
@@ -30,8 +30,10 @@ pnpm build
 ## 功能
 
 - 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
+- 在设置中选择服务商并配置 Base URL、模型与 API Key，每个服务商分别保存连接配置。
 - 流式回答、深度思考、智能搜索、链接阅读与来源引用；支持停止和符合条件的继续生成。
 - 附件上传、粘贴与拖拽，语音输入和回复朗读；移动端录音时输入框首行显示实时频谱。
+- 资料检索、语音、文档解析、服务端标题与链接阅读仅 DeepSeek 支持；其他服务商支持文本与图片对话，浏览器直连需服务商允许跨域。
 - Markdown、代码高亮、KaTeX 公式和 Mermaid 图表。
 - 简体中文与英文、浅色与深色主题、移动端布局、位置设置、历史导入导出。
 
@@ -55,7 +57,9 @@ API Key 和设置保存在浏览器 localStorage，会话及附件原件保存�
 
 [rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
 
-聊天默认使用 `deepseek-flash`，通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。附件实际支持的格式以服务端校验为准。
+本地服务（如 `http://127.0.0.1:3425`）不返回 CORS / OPTIONS 响应头时，浏览器会拦截直连请求。可在项目根目录新建 `.env`（参考 [.env.example](.env.example)）设置 `PROVIDER_PROXY_TARGET=http://127.0.0.1:3425`，再运行 `pnpm dev`；开发服务器会把 `/local-provider/*` 转发到该地址。随后在设置中把该服务商的 Base URL 填为 `http://127.0.0.1:8090/local-provider/v1` 即可。该代理仅在 `pnpm dev` 下生效，静态构建产物仍需服务端自行允许跨域。
+
+聊天默认使用 `deepseek-flash`。DeepSeek 通过 Anthropic 兼容的 Messages / Files API 通信，请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。其他服务商使用标准 Anthropic Messages API 或 OpenAI Chat Completions API；图片以 Base64 内联发送。语音使用 DeepSeek 的 ASR / TTS 接口。附件实际支持的格式以服务端校验为准。
 
 ```text
 src/
